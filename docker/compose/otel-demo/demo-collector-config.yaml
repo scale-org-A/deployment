@@ -1,0 +1,22 @@
+# This config is merged on top of the existing configuration of the OpenTelemetry Demo's
+# own collector instance such that telemetry is forwarded to our custom collector instance.
+
+receivers:
+  docker_stats:
+    excluded_images:
+      - '!/^(ghcr\.io.*|postgres.*)$/' # Include only containers that actually belong to the demo
+
+exporters:
+  otlp_grpc/explorviz_collector:
+    endpoint: host.docker.internal:4317
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    traces:
+      exporters: [debug, span_metrics, otlp_grpc/explorviz_collector]
+    metrics:
+      exporters: [debug, otlp_grpc/explorviz_collector]
+    logs:
+      exporters: [debug, otlp_grpc/explorviz_collector]

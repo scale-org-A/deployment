@@ -1,0 +1,92 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: :4317
+      http:
+        endpoint: :4318
+        cors:
+          allowed_origins:
+            - http://localhost:4200
+            - http://localhost:8080
+            - http://localhost:18080
+            - http://localhost:28080
+          allowed_headers: ["*"]
+          max_age: 7200
+
+processors:
+  explorviz_entity:
+    validate_tokens: false
+  attributes/add_default_landscape_token:
+    actions:
+      - key: explorviz.token.id
+        value: "mytokenvalue"
+        action: insert
+      - key: explorviz.token.secret
+        value: "mytokensecret"
+        action: insert
+  transform/add_missing_scope_from_attr:
+    error_mode: ignore
+    trace_statements:
+      - set(scope.name, resource.attributes["otel.scope.name"])
+        where scope.name == "" and resource.attributes["otel.scope.name"] != nil
+
+exporters:
+  explorviz:
+    broker: kafka:9092
+    topic: telemetry.entities
+    metrics:
+      produce_generic_entities: true
+    logs:
+      produce_generic_entities: true
+
+  clickhouse:
+    endpoint: tcp://clickhouse:9000
+    create_schema: false
+
+  debug:
+    verbosity: detailed
+
+extensions:
+  explorviz_token_validator:
+    broker: kafka:9092
+    topic: tokens.events
+
+service:
+  extensions: [explorviz_token_validator]
+  pipelines:
+    traces:
+      receivers:
+        - otlp
+      processors:
+        - attributes/add_default_landscape_token
+        - transform/add_missing_scope_from_attr
+        - explorviz_entity
+      exporters:
+        - explorviz
+        - clickhouse
+        # - debug # Uncomment for direct output to stdout
+
+    metrics:
+      receivers:
+        - otlp
+      processors:
+        - attributes/add_default_landscape_token
+        - transform/add_missing_scope_from_attr
+        - explorviz_entity
+      exporters:
+        - explorviz
+        - clickhouse
+        # - debug # Uncomment for direct output to stdout
+
+    logs:
+      receivers:
+        - otlp
+      processors:
+        - attributes/add_default_landscape_token
+        - transform/add_missing_scope_from_attr
+        - explorviz_entity
+      exporters:
+        - explorviz
+        - clickhouse
+        # - debug # Uncomment for direct output to stdout

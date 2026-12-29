@@ -1,0 +1,8 @@
+stages:
+  - test
+
+run-pre-commit:
+  stage: test
+  image: explorviz/pre-commit:latest
+  script:
+    - pre-commit run --all-files --config .pre-commit-config.yaml

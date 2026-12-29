@@ -1,0 +1,54 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: :4317
+  otlpjsonfile:
+    include:
+      - "/etc/otel/*.json"
+
+processors:
+  explorviz_entity:
+    validate_tokens: false
+  attributes/add_default_landscape_token:
+    actions:
+      - key: explorviz.token.id
+        value: "mytokenvalue"
+        action: insert
+      - key: explorviz.token.secret
+        value: "mytokensecret"
+        action: insert
+
+exporters:
+  explorviz:
+    broker: kafka:9092
+    topic: telemetry.spans.parsed
+
+  debug:
+    verbosity: detailed
+
+extensions:
+  explorviz_token_validator:
+    broker: kafka:9092
+    topic: tokens.events
+
+service:
+  extensions: [explorviz_token_validator]
+  pipelines:
+    traces:
+      receivers: [otlp, otlpjsonfile]
+      processors: [explorviz_entity]
+      exporters:
+        - explorviz
+        - clickhouse
+        # - debug # Uncomment for direct output to stdout
+    metrics:
+      receivers: [otlp, otlpjsonfile]
+      exporters:
+        - explorviz
+        - clickhouse
+    logs:
+      receivers: [otlp, otlpjsonfile]
+      exporters:
+        - explorviz
+        - clickhouse
